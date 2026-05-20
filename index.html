@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>梵鱼木语 — 产品核算与利润管理</title>
+    <script src="https://gosspublic.alicdn.com/aliyun-oss-sdk-6.18.1.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg: #efeee8;
+            --surface: #ffffff;
+            --border: #d6d5cf;
+            --text-main: #242426;
+            --text-sec: #707072;
+            --primary: #007aff;
+            --safe: #34c759;
+            --warn: #ff3b30;
+            --card-dark: #1c1c1e;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; 
+            background: var(--bg); color: var(--text-main); padding: 40px;
+        }
+
+        .container { max-width: 1500px; margin: 0 auto; }
+        
+        /* Header */
+        .header { margin-bottom: 32px; }
+        .header h1 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+        .header p { font-size: 14px; color: var(--text-sec); }
+
+        /* Card System */
+        .card {
+            background: var(--surface);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+            padding: 32px;
+            margin-bottom: 24px;
+            position: relative;
+        }
+        .card.accent { border-left: 6px solid #000; }
+        .card.collapsed .card-body { display: none; }
+        
+        .card-title {
+            font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; cursor: pointer;
+        }
+        .card-title .toggle { margin-left: auto; font-size: 13px; font-weight: normal; color: var(--text-sec); }
+
+        /* Grid System */
+        .grid-24 { display: grid; grid-template-columns: repeat(24, 1fr); gap: 12px; margin-bottom: 16px; }
+        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field label { font-size: 11px; font-weight: 600; color: var(--text-sec); white-space: nowrap; }
+        .field input {
+            height: 38px; border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; font-size: 13px; outline: none; background: #fafafa;
+        }
+        .field input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(0,122,255,0.1); }
+
+        /* Entry Layout */
+        .entry-flex { display: flex; gap: 24px; }
+        .img-upload {
+            width: 140px; height: 140px; border: 2px dashed var(--border); border-radius: 12px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            font-size: 12px; color: var(--text-sec); cursor: pointer; background-size: cover; background-position: center; overflow: hidden;
+            flex-shrink: 0;
+        }
+        .img-upload:hover { border-color: var(--primary); color: var(--primary); }
+        .img-upload span { font-size: 28px; margin-bottom: 4px; }
+        .form-area { flex: 1; }
+
+        /* Profit Card */
+        .profit-card {
+            width: 280px; background: var(--card-dark); border-radius: 16px; padding: 24px; color: white;
+            display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0;
+        }
+        .pc-label { font-size: 10px; font-weight: 700; color: rgba(255,255,255,0.4); letter-spacing: 1px; margin-bottom: 8px; }
+        .pc-val { font-size: 36px; font-weight: 700; font-family: "SF Mono", monospace; margin-bottom: 4px; }
+        .pc-margin { font-size: 16px; font-weight: 600; color: white; opacity: 0.9; margin-bottom: 24px; }
+        .pc-btns { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px; }
+        .btn {
+            height: 40px; border-radius: 10px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .btn-join { background: var(--primary); color: white; }
+        .btn-gray { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.1); }
+        .btn-gray:hover { background: rgba(255,255,255,0.2); transform: translateY(-1px); }
+
+        /* Table */
+        .search-wrap { position: absolute; top: 32px; right: 32px; width: 240px; }
+        .search-wrap input {
+            width: 100%; height: 34px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px 0 34px; font-size: 13px; outline: none;
+            background: #f2f2f7 url(\'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="gray" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>\') no-repeat 10px center;
+        }
+
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        .data-table th { 
+            text-align: left; font-size: 11px; font-weight: 700; color: var(--text-sec); 
+            padding: 16px 20px 10px 20px; border-bottom: 1px solid #f0f0f5;
+            white-space: nowrap;
+            vertical-align: bottom;
+            background: #fff;
+        }
+        .data-table td { padding: 16px 20px; border-bottom: 1px solid #f0f0f5; font-size: 14px; vertical-align: middle; }
+        
+        /* 列对齐补丁 */
+        .data-table th:nth-child(8), .data-table td:nth-child(8),
+        .data-table th:nth-child(9), .data-table td:nth-child(9),
+        .data-table th:nth-child(10), .data-table td:nth-child(10) {
+            padding-left: 40px !important;
+        }
+
+        .table-container { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        
+        .p-thumb { width: 60px; height: 60px; border-radius: 8px; object-fit: cover; background: #f2f2f7; flex-shrink: 0; }
+        .p-info { display: flex; flex-direction: column; gap: 2px; }
+        .p-id { font-size: 12px; color: var(--text-sec); font-family: "SF Mono", monospace; }
+        .p-name { font-size: 16px; font-weight: 700; color: var(--text-main); }
+        .p-specs { font-size: 11px; color: var(--text-sec); margin-top: 4px; line-height: 1.4; }
+        
+        .val-mono { font-family: "SF Mono", monospace; }
+        .tag-margin { 
+            font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px; 
+            display: inline-block; text-align: center;
+        }
+        .tag-margin.red { background: #fff1f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+        .tag-margin.green { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+        
+        .action-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+        .btn-action { background: none; border: none; font-size: 13px; font-weight: 400; color: #007aff; cursor: pointer; padding: 2px 0; }
+        .btn-action.del { color: #ff4d4f; }
+
+        .footer {
+            margin-top: 48px; padding-bottom: 40px; 
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 12px; color: var(--text-sec); border-top: 1px solid var(--border); padding-top: 24px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .entry-flex { flex-direction: column; }
+            .profit-card { width: 100%; height: auto; flex-direction: row; align-items: center; gap: 20px; }
+            .pc-btns { grid-template-columns: repeat(4, 1fr); margin-top: 0; flex: 1; }
+            .pc-margin { margin-bottom: 0; }
+        }
+
+        @media (max-width: 800px) {
+            body { padding: 16px; }
+            .container { padding: 0; }
+            .header h1 { font-size: 24px; }
+            
+            .entry-flex { gap: 16px; }
+            .grid-24 { 
+                display: flex !important; 
+                flex-direction: column !important; 
+                gap: 12px !important; 
+            }
+            .grid-24 > div { 
+                grid-column: span 24 !important; 
+                width: 100% !important;
+            }
+            
+            .profit-card { 
+                width: 100%; 
+                flex-direction: column; 
+                align-items: center; 
+                text-align: center;
+                padding: 20px;
+            }
+            .pc-btns { 
+                width: 100%; 
+                grid-template-columns: repeat(2, 1fr); 
+                gap: 8px;
+                margin-top: 16px; 
+            }
+            .pc-margin { margin-bottom: 16px; }
+            
+            .search-wrap { 
+                position: static; 
+                width: 100%; 
+                margin-bottom: 16px; 
+                padding: 0 16px;
+            }
+            .card-title { font-size: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>梵鱼木语 Fanyu Muyu</h1>
+        <p>产品核算与利润管理 · 专业版 3.2</p>
+        <div id="syncIndicator" style="font-size: 12px; margin-top: 10px; color: #666;">
+            <span id="syncStatusDot" style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#ccc; margin-right:5px;"></span>
+            云端状态: <span id="syncStatusText">初始化...</span>
+            <a href="javascript:forceSync()" style="margin-left:15px; color:var(--primary); text-decoration:none;">[手动拉取]</a>
+        </div>
+    </div>
+
+    <!-- Entry Card -->
+    <div class="card accent collapsed" id="entryCard">
+        <div class="card-title" onclick="toggleCard()">
+            ❙ 产品核算录入 <span class="toggle" id="toggleLabel">展开 ▾</span>
+        </div>
+        <div class="card-body" style="margin-top:24px;">
+            <div class="entry-flex">
+                <div class="img-upload" id="imgBox" onclick="document.getElementById(\'imgInput\').click()">
+                    <span>＋</span>
+                    <div>产品图</div>
+                </div>
+                <input type="file" id="imgInput" hidden accept="image/*" onchange="previewImg(this)">
+                
+                <div class="form-area">
+                    <div class="grid-24" style="display: grid; grid-template-columns: repeat(24, 1fr); gap: 12px;">
+                        <div style="grid-column: span 6;" class="field"><label>产品名称</label><input type="text" id="pName" placeholder="胡桃木托盘"></div>
+                        <div style="grid-column: span 3;" class="field"><label>商品ID</label><input type="text" id="pId" placeholder="FY-001"></div>
+                        <div style="grid-column: span 4;" class="field"><label>材质</label><input type="text" id="pMaterial" placeholder="胡桃木/樱桃木"></div>
+                        <div style="grid-column: span 3;" class="field"><label>规格</label><input type="text" id="pSpec" placeholder="材质/颜色"></div>
+                        <div style="grid-column: span 4;" class="field"><label>商品尺寸</label><input type="text" id="pSize" placeholder="长x宽x高 cm"></div>
+                        <div style="grid-column: span 2;" class="field"><label>零售单价 (¥)</label><input type="number" id="pPrice" placeholder="0.00" oninput="doCalc()"></div>
+                        <div style="grid-column: span 2;" class="field"><label>成本 (¥)</label><input type="number" id="pCost" placeholder="0.00" oninput="doCalc()"></div>
+                    </div>
+                    <div class="grid-24" style="display: grid; grid-template-columns: repeat(24, 1fr); gap: 12px; margin-top:12px;">
+                        <div style="grid-column: span 5;" class="field"><label>淘宝链接</label><input type="text" id="pUrl" placeholder="https://..."></div>
+                        <div style="grid-column: span 3;" class="field"><label>品类</label><input type="text" id="pCategory" placeholder="家居/餐具"></div>
+                        <div style="grid-column: span 3;" class="field"><label>运费 (¥)</label><input type="number" id="pShip" placeholder="0.00" oninput="doCalc()"></div>
+                        <div style="grid-column: span 3;" class="field"><label>箱规</label><input type="text" id="pBox" placeholder="Qty"></div>
+                        <div style="grid-column: span 3;" class="field"><label>包装 (¥)</label><input type="number" id="pPack" placeholder="0.00" oninput="doCalc()"></div>
+                        <div style="grid-column: span 2;" class="field"><label>品重 (kg)</label><input type="number" id="pw" placeholder="0.0" oninput="doCalc()"></div>
+                        <div style="grid-column: span 2;" class="field"><label>包重 (kg)</label><input type="number" id="cw" placeholder="0.0" oninput="doCalc()"></div>
+                        <div style="grid-column: span 3;" class="field"><label>总重 (kg)</label><input type="number" id="tw" placeholder="0.0" readonly></div>
+                    </div>
+                </div>
+
+                <div class="profit-card">
+                    <div>
+                        <div class="pc-label">预估利润 & 毛利</div>
+                        <div class="pc-val" id="resProfit">¥ 0.00</div>
+                        <div class="pc-margin" id="resMargin">0.00%</div>
+                    </div>
+                    <div class="pc-btns">
+                        <button class="btn btn-join" id="saveBtn" onclick="saveItem()">加入</button>
+                        <button class="btn btn-gray" onclick="exportData()">导出</button>
+                        <button class="btn btn-gray" onclick="document.getElementById(\'fileInput\').click()">导入 JSON</button>
+                        <button class="btn btn-gray" onclick="document.getElementById(\'excelInput\').click()">导入表格</button>
+                        <input type="file" id="fileInput" hidden accept=".json" onchange="importData(this)">
+                        <input type="file" id="excelInput" hidden accept=".xlsx, .xls, .csv" onchange="importExcel(this)">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table Card -->
+    <div class="card">
+        <div class="card-title">❙ 核算清单管理</div>
+        <div class="search-wrap">
+            <input type="text" id="search" placeholder="搜索..." oninput="renderTable()">
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width:60px; text-align:right; padding-right:10px;">#</th>
+                            <th style="width:100px; padding-right:10px;">图片</th>
+                            <th style="min-width:250px;">产品信息</th>
+                            <th style="width:150px; padding-left:33px;">零售价</th>
+                            <th style="width:150px; padding-left:33px;">综合成本</th>
+                            <th style="width:150px; padding-left:33px;">预估利润</th>
+                            <th style="width:120px; padding-left:33px; padding-right:20px;">毛利率</th>
+                            <th style="width:100px;">材质</th>
+                            <th style="width:100px;">品类</th>
+                            <th style="width:100px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="listBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div>© 2026 梵鱼木语 · 产品核算系统 | Powered by Accio Work</div>
+        <div>最后修改：2026-05-19 | 修复 JSON 同步、图片压缩及阿里云 OSS 自动同步功能</div>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem(\'FANYU_DB\') || \'[]\');
+    let editId = null;
+    let client = null;
+    const DB_CLOUD_PATH = \'data/fanyu_db.json\';
+
+    // 更新同步状态 UI
+    function updateSyncUI(status, text) {
+        const dot = document.getElementById(\'syncStatusDot\');
+        const txt = document.getElementById(\'syncStatusText\');
+        txt.innerText = text;
+        if (status === \'ok\') dot.style.background = \'#52c41a\';
+        else if (status === \'loading\') dot.style.background = \'#1890ff\';
+        else dot.style.background = \'#f5222d\';
+    }
+
+    // 阿里云 OSS 配置
+    try {
+        if (typeof OSS !== \'undefined\') {
+            client = new OSS({
+                region: \'oss-cn-hangzhou\',
+                accessKeyId: \'LTAI5tAcsWYpRkV6nQUN2SRt\',
+                accessKeySecret: \'pM7z9SEvnfG1jgTT1rV7Ddp7UBs58G\',
+                bucket: \'fanyu-muyu-data\'
+            });
+        }
+    } catch (e) {
+        console.error(\'OSS SDK 初始化失败:\', e);
+        updateSyncUI(\'error\', \'云端库加载失败\');
+    }
+
+    // 强制从云端拉取
+    async function forceSync() {
+        if (!client) {
+            console.error(\'OSS Client not initialized\');
+            updateSyncUI(\'error\', \'未检测到云端配置\');
+            return;
+        }
+        updateSyncUI(\'loading\', \'正在拉取最新数据...\');
+        try {
+            const result = await client.get(DB_CLOUD_PATH);
+            const cloudData = JSON.parse(result.content.toString());
+            if (cloudData && Array.isArray(cloudData)) {
+                db = cloudData;
+                localStorage.setItem(\'FANYU_DB\', JSON.stringify(db));
+                renderTable();
+                updateSyncUI(\'ok\', `已同步 (共 ${db.length} 条)`);
+            }
+        } catch (e) {
+            console.error(\'Sync Error:\', e);
+            if (e.status === 404) {
+                updateSyncUI(\'ok\', \'云端尚无数据\');
+            } else {
+                updateSyncUI(\'error\', \'同步失败: \' + (e.message || \'网络或跨域限制\'));
+            }
+        }
+    }
+
+    // 初始化加载
+    window.onload = async () => {
+        renderTable();
+        await forceSync();
+
+        // 粘贴图片支持
+        document.addEventListener(\'paste\', (e) => {
+            const items = e.clipboardData.items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf(\'image\') !== -1) {
+                    const blob = items[i].getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const box = document.getElementById(\'imgBox\');
